@@ -203,8 +203,8 @@ export const LeftPanel: React.FC<Props> = ({
     <>
       <div
         className={`fixed top-0 left-0 h-full w-full md:w-[420px] p-4 md:p-8 z-20 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none flex flex-col md:justify-center justify-end ${isHidden
-            ? 'translate-y-full md:translate-y-0 md:-translate-x-[440px]'
-            : 'translate-x-0 translate-y-0'
+          ? 'translate-y-full md:translate-y-0 md:-translate-x-[440px]'
+          : 'translate-x-0 translate-y-0'
           }`}
       >
         <div className="glass-panel w-full max-h-[85vh] md:max-h-[90vh] rounded-t-2xl md:rounded-2xl p-6 md:p-8 pointer-events-auto flex flex-col animate-fade-in border-white/5 relative">
@@ -221,45 +221,40 @@ export const LeftPanel: React.FC<Props> = ({
           </button>
 
           <div className="relative mb-6">
-            <div className="flex justify-between items-start">
-              <div className="flex flex-col gap-0">
-                <h1 className="text-2xl md:text-3xl font-orbitron text-white tracking-[0.15em] leading-none mb-4 truncate pr-2">SHIRONEKO</h1>
-                <div className="flex flex-col gap-1 border-l border-cyan-500/30 pl-3 py-1 bg-cyan-500/5 rounded-r-lg max-w-[200px] md:max-w-none">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[8px] md:text-[10px] font-mono font-bold text-cyan-400 tracking-[0.2em] md:tracking-[0.3em] uppercase opacity-90 truncate">TRAVEL LOGS</span>
-                    <div className="h-px flex-1 bg-cyan-500/20" />
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-[9px] md:text-[10px] font-mono font-bold text-cyan-400 tracking-[0.2em] md:tracking-[0.3em] uppercase">
-                      {loading ? '--' : activeLocations.length} FOOTPRINTS
-                    </span>
-                    <div className="w-1.5 h-1.5 bg-cyan-400 animate-pulse rounded-full" />
-                  </div>
+            <div className="flex items-center justify-between">
+              {/* Minimalist System Status Bar */}
+              <div className="flex flex-col gap-1.5 opacity-60">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.5)]" />
+                  <span className="text-[8px] font-mono font-bold text-white tracking-[0.2em] uppercase">SYSTEM_ONLINE</span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="h-[1px] w-12 bg-gradient-to-r from-cyan-400/50 to-transparent" />
+                  <span className="text-[7px] font-mono text-cyan-400/60 uppercase tracking-[0.3em]">
+                    {loading ? 'SYNCING...' : `${activeLocations.length}_EXP_FOUND`}
+                  </span>
                 </div>
               </div>
 
-              {/* Action Button Group */}
-              <div className="flex items-center gap-3">
-                {/* Return/Back Button */}
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2.5">
                 {selectedLocation && (
                   <button
                     onClick={() => { onSelect(null); onCloseImage(); }}
-                    className="w-10 h-10 md:w-11 md:h-11 bg-cyan-500/5 hover:bg-cyan-500/15 border border-cyan-500/30 rounded-lg flex items-center justify-center transition-all group/ret active:scale-95 animate-fade-in"
+                    className="w-10 h-10 bg-cyan-500/5 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-xl flex items-center justify-center transition-all group/ret active:scale-95 animate-fade-in shadow-[0_0_20px_rgba(34,211,238,0.05)]"
                     title="Return to Globe"
                   >
-                    <svg className="w-4 h-4 md:w-5 md:h-5 text-cyan-400 group-hover/ret:-translate-x-1 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <svg className="w-4 h-4 text-cyan-400 group-hover/ret:-translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M19 12H5M12 19l-7-7 7-7" />
                     </svg>
                   </button>
                 )}
-
-                {/* Upload Button */}
                 <button
                   onClick={() => setIsUploadOpen(true)}
-                  className="w-10 h-10 md:w-11 md:h-11 bg-cyan-500/5 hover:bg-cyan-500/15 border border-cyan-500/30 rounded-lg flex items-center justify-center transition-all group/up active:scale-95"
+                  className="w-10 h-10 bg-cyan-500/10 hover:bg-cyan-500/25 border border-cyan-500/40 rounded-xl flex items-center justify-center transition-all group/up active:scale-95 shadow-[0_0_25px_rgba(34,211,238,0.1)]"
                   title="New Log"
                 >
-                  <span className="text-cyan-400 text-xl md:text-2xl font-light group-hover/up:scale-110 transition-transform">+</span>
+                  <span className="text-cyan-400 text-2xl font-light group-hover/up:scale-110 transition-transform leading-none">+</span>
                 </button>
               </div>
             </div>
@@ -324,8 +319,8 @@ export const LeftPanel: React.FC<Props> = ({
                     key={loc.id}
                     onClick={() => onSelect(loc)}
                     className={`group cursor-pointer rounded-xl p-3 md:p-4 border transition-all duration-300 relative overflow-hidden ${selectedLocation?.id === loc.id
-                        ? 'bg-cyan-500/5 border-cyan-500/40'
-                        : 'bg-white/[0.02] border-transparent hover:border-white/10 hover:bg-white/[0.04]'
+                      ? 'bg-cyan-500/5 border-cyan-500/40'
+                      : 'bg-white/[0.02] border-transparent hover:border-white/10 hover:bg-white/[0.04]'
                       }`}
                   >
                     <div className="flex items-center justify-between mb-1 md:mb-2">
