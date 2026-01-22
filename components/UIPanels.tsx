@@ -221,59 +221,73 @@ export const LeftPanel: React.FC<Props> = ({
           </button>
 
           <div className="relative mb-6">
-            <div className="flex items-center justify-between gap-6">
+            <div className="relative">
               {!selectedLocation ? (
                 /* Full Branding Header (Initial View) */
-                <div className="flex-1 min-w-0 animate-fade-in group">
-                  <h1 className="text-2xl md:text-4xl font-orbitron text-white tracking-[0.15em] leading-none mb-4 whitespace-nowrap">SHIRONEKO</h1>
-                  <div className="flex flex-col gap-1 border-l border-cyan-500/30 pl-3 py-1 bg-cyan-500/5 rounded-r-lg group-hover:bg-cyan-500/10 transition-colors">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[8px] md:text-[10px] font-mono font-bold text-cyan-400 tracking-[0.2em] md:tracking-[0.3em] uppercase opacity-90">TRAVEL LOGS</span>
-                      <div className="h-px flex-1 bg-cyan-500/20" />
+                <div className="flex flex-col gap-4 animate-fade-in group">
+                  <h1 className="text-3xl md:text-4xl font-orbitron text-white tracking-[0.15em] leading-none whitespace-nowrap">SHIRONEKO</h1>
+
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex-1 flex flex-col gap-1 border-l border-cyan-500/30 pl-3 py-1 bg-cyan-500/5 rounded-r-lg group-hover:bg-cyan-500/10 transition-colors">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[8px] md:text-[10px] font-mono font-bold text-cyan-400 tracking-[0.2em] md:tracking-[0.3em] uppercase opacity-90">TRAVEL LOGS</span>
+                        <div className="h-px flex-1 bg-cyan-500/20" />
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[9px] md:text-[10px] font-mono font-bold text-cyan-400 tracking-[0.2em] md:tracking-[0.3em] uppercase">
+                          {loading ? '--' : activeLocations.length} FOOTPRINTS
+                        </span>
+                        <div className="w-1.5 h-1.5 bg-cyan-400 animate-pulse rounded-full flex-shrink-0 shadow-[0_0_8px_rgba(34,211,238,0.6)]" />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-[9px] md:text-[10px] font-mono font-bold text-cyan-400 tracking-[0.2em] md:tracking-[0.3em] uppercase">
-                        {loading ? '--' : activeLocations.length} FOOTPRINTS
-                      </span>
-                      <div className="w-1.5 h-1.5 bg-cyan-400 animate-pulse rounded-full flex-shrink-0 shadow-[0_0_8px_rgba(34,211,238,0.6)]" />
+
+                    {/* Action Buttons (Aligned with logs) */}
+                    <div className="flex flex-shrink-0 items-center">
+                      <button
+                        onClick={() => setIsUploadOpen(true)}
+                        className="w-10 h-10 md:w-11 md:h-11 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 rounded-xl flex items-center justify-center transition-all group/up active:scale-95 shadow-[0_0_25px_rgba(34,211,238,0.15)]"
+                        title="New Log"
+                      >
+                        <span className="text-cyan-400 text-2xl font-light group-hover/up:scale-110 transition-transform leading-none">+</span>
+                      </button>
                     </div>
                   </div>
                 </div>
               ) : (
                 /* Minimalist System Status Bar (Detail View) */
-                <div className="flex flex-col gap-1.5 opacity-60 animate-fade-in">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.5)]" />
-                    <span className="text-[8px] font-mono font-bold text-white tracking-[0.2em] uppercase">SYSTEM_ONLINE</span>
+                <div className="flex items-center justify-between gap-4 animate-fade-in">
+                  <div className="flex flex-col gap-1.5 opacity-60">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.5)]" />
+                      <span className="text-[8px] font-mono font-bold text-white tracking-[0.2em] uppercase">SYSTEM_ONLINE</span>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="h-[1px] w-12 bg-gradient-to-r from-cyan-400/50 to-transparent" />
+                      <span className="text-[7px] font-mono text-cyan-400/60 uppercase tracking-[0.3em]">TARGET_LOCKED</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <div className="h-[1px] w-12 bg-gradient-to-r from-cyan-400/50 to-transparent" />
-                    <span className="text-[7px] font-mono text-cyan-400/60 uppercase tracking-[0.3em]">TARGET_LOCKED</span>
+
+                  {/* Action Buttons (Detail State) */}
+                  <div className="flex flex-shrink-0 items-center gap-2.5 md:gap-3">
+                    <button
+                      onClick={() => { onSelect(null); onCloseImage(); }}
+                      className="w-10 h-10 bg-cyan-500/5 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-xl flex items-center justify-center transition-all group/ret active:scale-95 shadow-[0_0_20px_rgba(34,211,238,0.05)]"
+                      title="Return to Globe"
+                    >
+                      <svg className="w-4 h-4 text-cyan-400 group-hover/ret:-translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={() => setIsUploadOpen(true)}
+                      className="w-10 h-10 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 rounded-xl flex items-center justify-center transition-all group/up active:scale-95 shadow-[0_0_25px_rgba(34,211,238,0.15)]"
+                      title="New Log"
+                    >
+                      <span className="text-cyan-400 text-2xl font-light group-hover/up:scale-110 transition-transform leading-none">+</span>
+                    </button>
                   </div>
                 </div>
               )}
-
-              {/* Action Buttons */}
-              <div className="flex flex-shrink-0 items-center gap-3">
-                {selectedLocation && (
-                  <button
-                    onClick={() => { onSelect(null); onCloseImage(); }}
-                    className="w-10 h-10 bg-cyan-500/5 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-xl flex items-center justify-center transition-all group/ret active:scale-95 animate-fade-in shadow-[0_0_20px_rgba(34,211,238,0.05)]"
-                    title="Return to Globe"
-                  >
-                    <svg className="w-4 h-4 text-cyan-400 group-hover/ret:-translate-x-0.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <path d="M19 12H5M12 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                )}
-                <button
-                  onClick={() => setIsUploadOpen(true)}
-                  className="w-10 h-10 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 rounded-xl flex items-center justify-center transition-all group/up active:scale-95 shadow-[0_0_25px_rgba(34,211,238,0.15)]"
-                  title="New Log"
-                >
-                  <span className="text-cyan-400 text-2xl font-light group-hover/up:scale-110 transition-transform leading-none">+</span>
-                </button>
-              </div>
             </div>
           </div>
 
