@@ -1,0 +1,5 @@
+{
+  "name": "Shironeko Travel Logs v3.3.1",
+  "description": "A high-fidelity 3D Earth travel album featuring projection resampling, coordinate system correction (GCJ-02 to WGS-84), and smooth interactive flight controls. Stable Checkpoint V3.3.1 - Local Runtime Fix.",
+  "requestFramePermissions": []
+}
