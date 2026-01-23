@@ -280,6 +280,16 @@ export const LeftPanel: React.FC<Props> = ({
             </svg>
           </button>
 
+          {/* Mobile Collapse Handle (Chevron) - Anchored to Top of Panel */}
+          <button
+            onClick={() => setIsHidden(true)}
+            className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full w-20 h-8 md:hidden flex items-center justify-center bg-black/60 backdrop-blur-md border border-b-0 border-white/10 rounded-t-xl group/mobhide cursor-pointer"
+          >
+            <svg className="w-5 h-5 text-white/40 group-hover/mobhide:text-cyan-400 transition-colors animate-bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+              <path d="M19 13l-7 7-7-7" />
+            </svg>
+          </button>
+
           <div className="relative mb-6">
             <div className="relative">
               {!selectedLocation ? (
@@ -468,17 +478,6 @@ export const LeftPanel: React.FC<Props> = ({
         </button>
       )}
 
-      {/* Mobile-only Hide Button (Bottom of panel when open) */}
-      {!isHidden && (
-        <button
-          onClick={() => setIsHidden(true)}
-          className="fixed bottom-[84vh] right-6 z-[25] md:hidden bg-black/80 backdrop-blur-xl border border-white/10 rounded-full w-12 h-12 flex items-center justify-center text-white/40 animate-fade-in active:scale-90"
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-            <path d="M19 9l-7 7-7-7" />
-          </svg>
-        </button>
-      )}
 
       {/* Rotation Control */}
       <div className="fixed bottom-8 right-6 md:bottom-8 md:right-8 z-10 flex flex-col items-end gap-4 md:gap-5">

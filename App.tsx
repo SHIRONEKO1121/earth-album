@@ -171,6 +171,7 @@ export const App: React.FC = () => {
 
   const [locations, setLocations] = useState<TravelLocation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState(0);
   const [isAutoRotate, setIsAutoRotate] = useState(true);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<TravelLocation | null>(null);
@@ -390,11 +391,14 @@ export const App: React.FC = () => {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
+      setLoadProgress(5);
       console.log('🔄 Syncing with global servers...');
 
       try {
         await initDB();
+        setLoadProgress(20);
         const stored = await getAllPhotos();
+        setLoadProgress(40);
         setDebugInfo(`SYNC_COMPLETE: Found ${stored.length} footprints`);
         console.log(`✅ Firebase: Fetched ${stored.length} footprints.`);
         if (stored.length > 0) {
@@ -427,6 +431,7 @@ export const App: React.FC = () => {
           up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
           list.push({ id: name, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'WORLD', photoCount: urls.length, photos: urls, isAuroraZone: Math.abs(getGeoJSONCentroid(f.geometry).lat) > 55 });
         });
+        setLoadProgress(60);
 
         c.features.forEach((f: any) => {
           f.geometry.coordinates = correctGeoJSON(f.geometry.coordinates);
@@ -437,6 +442,7 @@ export const App: React.FC = () => {
           up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
           list.push({ id: adcode, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'CHN', photoCount: urls.length, photos: urls });
         });
+        setLoadProgress(80);
 
         // Debug: Check if any stored photos are missing their locations in the list
         if (stored.length > 0) {
@@ -449,7 +455,7 @@ export const App: React.FC = () => {
 
         setPhotoDescriptions(descs);
         setLocations(list);
-        setLoading(false);
+        setLoadProgress(90);
 
         const ready = setInterval(() => {
           if (threeRef.current) {
@@ -460,6 +466,8 @@ export const App: React.FC = () => {
                 addPhotoToScene(l, u, sp?.id, sp?.storagePath);
               });
             });
+            setLoadProgress(100);
+            setTimeout(() => setLoading(false), 500);
             clearInterval(ready);
           }
         }, 100);
@@ -500,15 +508,41 @@ export const App: React.FC = () => {
   return (
     <div ref={containerRef} className="relative w-full h-screen bg-black overflow-hidden">
       {loading && (
-        <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-black/80 backdrop-blur-md transition-opacity duration-1000">
-          <div className="relative">
-            <div className="w-24 h-24 border-2 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin" />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-16 h-16 border-2 border-pink-500/20 border-b-pink-500 rounded-full animate-spin reverse-spin" style={{ animationDirection: 'reverse' }} />
+        <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-black transition-opacity duration-1000">
+          <div className="w-full max-w-sm px-8">
+            <div className="flex justify-between items-end mb-4">
+              <div className="flex flex-col">
+                <span className="text-cyan-400 font-orbitron text-[10px] tracking-[0.3em] font-bold uppercase opacity-80">System_Initializing</span>
+                <span className="text-white/20 font-mono text-[8px] uppercase tracking-widest mt-1">{debugInfo}</span>
+              </div>
+              <span className="text-cyan-400 font-orbitron text-sm font-bold tracking-widest">{loadProgress}%</span>
+            </div>
+
+            {/* Cyberpunk Progress Bar */}
+            <div className="relative h-2 w-full bg-cyan-500/10 rounded-full overflow-hidden border border-cyan-500/20 shadow-[0_0_15px_rgba(34,211,238,0.1)]">
+              <div
+                className="absolute inset-y-0 left-0 bg-gradient-to-r from-cyan-600 to-cyan-400 transition-all duration-500 ease-out flex items-center justify-end"
+                style={{ width: `${loadProgress}%` }}
+              >
+                <div className="w-2 h-2 bg-white rounded-full shadow-[0_0_10px_#fff]" />
+              </div>
+
+              {/* Scanline Effect */}
+              <div className="absolute inset-0 skew-x-[-20deg] flex gap-2 opacity-20">
+                {Array.from({ length: 20 }).map((_, i) => (
+                  <div key={i} className="h-full w-px bg-white/20" />
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-center">
+              <div className="flex gap-4">
+                <div className="w-1 h-1 rounded-full bg-cyan-500 animate-pulse" />
+                <div className="w-1 h-1 rounded-full bg-cyan-500 animate-pulse delay-75" />
+                <div className="w-1 h-1 rounded-full bg-cyan-500 animate-pulse delay-150" />
+              </div>
             </div>
           </div>
-          <div className="mt-8 text-cyan-500 font-mono tracking-[0.3em] text-sm animate-pulse">{debugInfo}...</div>
-          <div className="mt-2 text-white/30 font-mono text-xs uppercase">Connecting to global servers</div>
         </div>
       )}
       <LeftPanel
