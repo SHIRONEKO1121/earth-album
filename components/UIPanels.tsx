@@ -4,7 +4,7 @@ interface Props {
   locations: any[];
   onSelect: (loc: any | null) => void;
   onSearch: (val: string) => void;
-  onUpload: (locationId: string, file: File, note: string, password: string) => void;
+  onUpload: (locationId: string, file: File, note: string) => void;
   onDeletePhoto: (url: string, locationId: string) => void;
   onViewImage: (url: string) => void;
   loading: boolean;
@@ -74,16 +74,73 @@ const ImageViewer: React.FC<{
   );
 };
 
+const SecurityModal: React.FC<{
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: (password: string) => void;
+  title: string;
+}> = ({ isOpen, onClose, onSuccess, title }) => {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const correctPassword = import.meta.env.VITE_UPLOAD_PASSWORD;
+    if (password === correctPassword) {
+      onSuccess(password);
+      setPassword('');
+      setError(false);
+    } else {
+      setError(true);
+      setTimeout(() => setError(false), 1000);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-fade-in">
+      <div className={`glass-panel w-full max-w-sm rounded-xl p-8 relative border-cyan-500/30 shadow-[0_0_100px_rgba(34,211,238,0.2)] transition-all duration-300 ${error ? 'border-red-500/50 shadow-red-500/20 translate-x-1' : ''}`}>
+        <button onClick={onClose} className="absolute top-6 right-6 text-white/20 hover:text-white transition-colors">✕</button>
+
+        <div className="mb-8">
+          <div className="text-[10px] font-mono text-cyan-400/60 uppercase tracking-[0.3em] mb-2">{title}</div>
+          <h2 className="text-xl text-white font-orbitron font-bold tracking-[0.1em] uppercase">SECURITY_AUTH</h2>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-1">
+            <label className="text-[8px] text-cyan-500 font-mono font-bold tracking-[0.2em] uppercase opacity-60">ACCESS_KEY</label>
+            <input
+              type="password"
+              autoFocus
+              placeholder="ENTER_S_KEY..."
+              className={`w-full bg-cyan-950/20 border rounded-lg px-4 py-3 text-white text-sm font-mono focus:outline-none transition-all placeholder-white/5 ${error ? 'border-red-500/50 bg-red-500/5' : 'border-white/10 focus:border-cyan-500/50'}`}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+            {error && <div className="text-red-400 text-[10px] font-mono mt-2 animate-pulse">INVALID_KEY_ACCESS_DENIED</div>}
+          </div>
+
+          <button type="submit" className="w-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 font-mono font-black py-4 rounded-lg transition-all hover:bg-cyan-500/30 active:scale-95 uppercase tracking-[0.3em] text-[11px]">
+            VERIFY_IDENTITY
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 const UploadModal: React.FC<{
   isOpen: boolean;
   onClose: () => void;
   locations: any[];
-  onUpload: (id: string, file: File, note: string, password: string) => void;
+  onUpload: (id: string, file: File, note: string) => void;
 }> = ({ isOpen, onClose, locations, onUpload }) => {
   const [locId, setLocId] = useState('');
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [password, setPassword] = useState('');
 
   const filtered = useMemo(() => {
     return [...locations]
@@ -105,11 +162,10 @@ const UploadModal: React.FC<{
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (file && locId) {
-      onUpload(locId, file, note, password);
+      onUpload(locId, file, note);
       onClose();
       setNote('');
       setFile(null);
-      setPassword('');
     }
   };
 
@@ -176,18 +232,6 @@ const UploadModal: React.FC<{
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[8px] md:text-[9px] text-cyan-500 font-mono font-bold tracking-[0.2em] uppercase opacity-60">SECURITY_KEY</label>
-            <input
-              type="password"
-              placeholder="Enter Auth Password..."
-              className="w-full bg-cyan-950/20 border border-white/10 rounded-lg px-3 md:px-4 py-2 md:py-3 text-white text-xs md:text-sm focus:border-cyan-500/50 outline-none placeholder-white/10 hover:bg-white/5 transition-all mt-1 md:mt-2"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              autoComplete="current-password"
-            />
-          </div>
-
           <button type="submit" disabled={!file} className="w-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 font-mono font-black py-3 md:py-4 rounded-lg mt-2 md:mt-4 transition-all hover:bg-cyan-500/30 active:scale-95 disabled:opacity-20 uppercase tracking-[0.2em] md:tracking-[0.3em] text-[10px] md:text-[11px]">
             DEPLOY_LOG
           </button>
@@ -201,6 +245,7 @@ export const LeftPanel: React.FC<Props> = ({
   locations, onSelect, onSearch, onUpload, onDeletePhoto, onViewImage, loading, selectedImage, onCloseImage, selectedLocation, isAutoRotate, onToggleRotate, photoDescriptions = {}
 }) => {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [securityAction, setSecurityAction] = useState<{ type: 'UPLOAD' } | { type: 'DELETE', url: string, locId: string } | null>(null);
   const [searchValue, setSearchValue] = useState('');
   const [isHidden, setIsHidden] = useState(false);
 
@@ -259,7 +304,7 @@ export const LeftPanel: React.FC<Props> = ({
                     {/* Action Buttons (Aligned with logs) */}
                     <div className="flex flex-shrink-0 items-center">
                       <button
-                        onClick={() => setIsUploadOpen(true)}
+                        onClick={() => setSecurityAction({ type: 'UPLOAD' })}
                         className="w-10 h-10 md:w-11 md:h-11 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 rounded-xl flex items-center justify-center transition-all group/up active:scale-95 shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                         title="New Log"
                       >
@@ -294,7 +339,7 @@ export const LeftPanel: React.FC<Props> = ({
                       </svg>
                     </button>
                     <button
-                      onClick={() => setIsUploadOpen(true)}
+                      onClick={() => setSecurityAction({ type: 'UPLOAD' })}
                       className="w-10 h-10 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 rounded-xl flex items-center justify-center transition-all group/up active:scale-95 shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                       title="New Log"
                     >
@@ -340,7 +385,10 @@ export const LeftPanel: React.FC<Props> = ({
                       className={`w-full h-full object-cover transition-all duration-500 ${selectedImage === url ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'}`}
                       onClick={() => onViewImage(url)}
                     />
-                    <button onClick={(e) => { e.stopPropagation(); onDeletePhoto(url, selectedLocation.id); }} className="absolute top-2 right-2 w-6 h-6 bg-red-500/80 text-white rounded-md opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center text-[10px]">✕</button>
+                    <button onClick={(e) => {
+                      e.stopPropagation();
+                      setSecurityAction({ type: 'DELETE', url, locId: selectedLocation.id });
+                    }} className="absolute top-2 right-2 w-6 h-6 bg-red-500/80 text-white rounded-md opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center text-[10px]">✕</button>
                   </div>
                 ))}
               </div>
@@ -447,6 +495,19 @@ export const LeftPanel: React.FC<Props> = ({
       </div>
 
       <UploadModal isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} locations={locations} onUpload={onUpload} />
+      <SecurityModal
+        isOpen={!!securityAction}
+        onClose={() => setSecurityAction(null)}
+        title={securityAction?.type === 'UPLOAD' ? 'AUTHORIZING_UPLOAD_ACCESS' : 'AUTHORIZING_DELETION_ACCESS'}
+        onSuccess={() => {
+          if (securityAction?.type === 'UPLOAD') {
+            setIsUploadOpen(true);
+          } else if (securityAction?.type === 'DELETE') {
+            onDeletePhoto(securityAction.url, securityAction.locId);
+          }
+          setSecurityAction(null);
+        }}
+      />
       <ImageViewer
         src={selectedImage}
         onClose={onCloseImage}

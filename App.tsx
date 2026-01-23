@@ -317,7 +317,13 @@ export const App: React.FC = () => {
     if (idx === -1) return;
     const photo = userPhotosRef.current[idx];
     if (photo.dbId && photo.storagePath) {
-      await deletePhoto(photo.dbId, photo.storagePath);
+      try {
+        await deletePhoto(photo.dbId, photo.storagePath);
+      } catch (error) {
+        console.error('Delete failed:', error);
+        alert('删除失败，请检查网络连接。');
+        return;
+      }
     }
 
     if (threeRef.current) threeRef.current.scene.remove(photo.mesh);
@@ -466,16 +472,9 @@ export const App: React.FC = () => {
     load();
   }, [addPhotoToScene]);
 
-  const handleUpload = async (locId: string, file: File, note: string, password: string) => {
+  const handleUpload = async (locId: string, file: File, note: string) => {
     const loc = locations.find(l => String(l.id) === String(locId));
     if (!loc) return;
-
-    // Password verification
-    const correctPassword = import.meta.env.VITE_UPLOAD_PASSWORD;
-    if (correctPassword && password !== correctPassword) {
-      alert('抱歉，认证密码错误。');
-      return;
-    }
 
     try {
       const compressedFile = await compressImage(file, {
