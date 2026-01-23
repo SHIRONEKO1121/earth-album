@@ -69,11 +69,23 @@ export const deletePhoto = async (id: string, storagePath: string): Promise<void
 };
 
 export const getAllPhotos = async (): Promise<StoredPhoto[]> => {
-  const q = query(collection(db, COLLECTION_NAME));
-  const querySnapshot = await getDocs(q);
+  try {
+    const colRef = collection(db, COLLECTION_NAME);
+    console.log(`📡 Querying Firestore collection: "${COLLECTION_NAME}"...`);
+    const q = query(colRef);
+    const querySnapshot = await getDocs(q);
 
-  return querySnapshot.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data()
-  } as StoredPhoto)).sort((a, b) => b.timestamp - a.timestamp); // Sort in-memory instead
+    console.log(`📥 Firestore response received. Docs count: ${querySnapshot.size}`);
+
+    const results = querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    } as StoredPhoto));
+
+    // Sort in-memory
+    return results.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  } catch (error: any) {
+    console.error('🔥 Firestore Get Error:', error);
+    throw error;
+  }
 };
