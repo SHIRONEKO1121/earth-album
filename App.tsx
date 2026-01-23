@@ -10,7 +10,6 @@ import { GeoJSONCollection, TravelLocation } from './types';
 import { initDB, savePhoto, getAllPhotos, deletePhoto, StoredPhoto } from './utils/db';
 import { compressImage } from './utils/image';
 
-
 interface ThreeState {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -259,11 +258,12 @@ export const App: React.FC = () => {
   const addPhotoToScene = useCallback((loc: TravelLocation, imageUrl: string, dbId?: string, storagePath?: string) => {
     if (!threeRef.current) return;
 
-    // Load texture first to determine aspect ratio
-    new THREE.TextureLoader().load(imageUrl, (tex) => {
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+    loader.load(imageUrl, (tex) => {
       const image = tex.image;
       const aspect = image.width / image.height;
-      const size = 12; // Base size for the long edge
+      const size = 12;
 
       const rawPos = latLngToVector3(
         loc.coords.lat + (Math.random() - 0.5) * 0.4,
@@ -305,6 +305,8 @@ export const App: React.FC = () => {
           storagePath
         });
       }
+    }, undefined, (err) => {
+      console.error('Failed to load image texture:', imageUrl, err);
     });
   }, []);
 
@@ -347,7 +349,7 @@ export const App: React.FC = () => {
     const noise = texLoader.load(URLS.AURORA_NOISE_TEXTURE); noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
     auroraMeshRef.current = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.GLOBE_RADIUS * 1.12, 128, 64), new THREE.ShaderMaterial({ vertexShader: EARTH_VERTEX_SHADER, fragmentShader: AURORA_FRAGMENT_SHADER, uniforms: { time: { value: 0 }, noiseMap: { value: noise } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     scene.add(auroraMeshRef.current);
-    // Cloud mesh removed as requested
+
     const clock = new THREE.Clock(); const ray = new THREE.Raycaster();
     const animate = () => {
       requestAnimationFrame(animate); const t = clock.getElapsedTime();
@@ -379,44 +381,51 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const load = async () => {
-      await initDB(); const stored = await getAllPhotos();
-      const [w, c] = await Promise.all([fetch(URLS.WORLD_GEOJSON).then(r => r.json()), fetch(URLS.CHINA_GEOJSON).then(r => r.json())]);
-      const list: TravelLocation[] = []; const descs: Record<string, string> = {};
-      w.features.forEach((f: any) => {
-        const name = f.properties.name || f.properties.NAME || f.properties.name_long || 'Unknown';
-        const up = stored.filter(p => p.locationId === name); const demo = (!up.length && Math.random() > 0.9) ? 1 : 0;
-        const urls: string[] = [];
-        up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
-        for (let i = 0; i < demo; i++) {
-          const u = `${URLS.PLACEHOLDER_IMAGE}?random=${name}-${i}`;
-          urls.push(u);
-          descs[u] = "System artifact detected.";
-        }
-        list.push({ id: name, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'WORLD', photoCount: urls.length, photos: urls, isAuroraZone: Math.abs(getGeoJSONCentroid(f.geometry).lat) > 55 });
-      });
-      c.features.forEach((f: any) => {
-        f.geometry.coordinates = correctGeoJSON(f.geometry.coordinates);
-        const adcode = String(f.properties.adcode || f.properties.name);
-        const name = f.properties.name || adcode;
-        const up = stored.filter(p => p.locationId === adcode);
-        const urls: string[] = [];
-        up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
-        list.push({ id: adcode, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'CHN', photoCount: urls.length, photos: urls });
-      });
-      setPhotoDescriptions(descs); setLocations(list); setLoading(false);
-      const ready = setInterval(() => {
-        if (threeRef.current) {
-          list.forEach(l => {
-            const up = stored.filter(p => p.locationId === String(l.id));
-            // Add clouds/placeholder photos
-            l.photos.forEach(u => {
-              const sp = up.find(p => p.url === u);
-              addPhotoToScene(l, u, sp?.id, sp?.storagePath);
+      setLoading(true);
+      await initDB();
+      try {
+        const stored = await getAllPhotos();
+        const [w, c] = await Promise.all([fetch(URLS.WORLD_GEOJSON).then(r => r.json()), fetch(URLS.CHINA_GEOJSON).then(r => r.json())]);
+        const list: TravelLocation[] = []; const descs: Record<string, string> = {};
+
+        w.features.forEach((f: any) => {
+          const name = f.properties.name || f.properties.NAME || f.properties.name_long || 'Unknown';
+          const up = stored.filter(p => p.locationId === name);
+          const urls: string[] = [];
+          up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
+          list.push({ id: name, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'WORLD', photoCount: urls.length, photos: urls, isAuroraZone: Math.abs(getGeoJSONCentroid(f.geometry).lat) > 55 });
+        });
+
+        c.features.forEach((f: any) => {
+          f.geometry.coordinates = correctGeoJSON(f.geometry.coordinates);
+          const adcode = String(f.properties.adcode || f.properties.name);
+          const name = f.properties.name || adcode;
+          const up = stored.filter(p => p.locationId === adcode);
+          const urls: string[] = [];
+          up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
+          list.push({ id: adcode, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'CHN', photoCount: urls.length, photos: urls });
+        });
+
+        setPhotoDescriptions(descs);
+        setLocations(list);
+        setLoading(false);
+
+        const ready = setInterval(() => {
+          if (threeRef.current) {
+            list.forEach(l => {
+              const up = stored.filter(p => p.locationId === String(l.id));
+              l.photos.forEach(u => {
+                const sp = up.find(p => p.url === u);
+                addPhotoToScene(l, u, sp?.id, sp?.storagePath);
+              });
             });
-          });
-          clearInterval(ready);
-        }
-      }, 100);
+            clearInterval(ready);
+          }
+        }, 100);
+      } catch (err) {
+        console.error("Initialization Failed:", err);
+        setLoading(false);
+      }
     };
     load();
   }, [addPhotoToScene]);
@@ -426,15 +435,13 @@ export const App: React.FC = () => {
     if (!loc) return;
 
     try {
-      // 1. Compress image and check 5MB limit
       const compressedFile = await compressImage(file, {
         maxWidth: 2048,
         maxHeight: 2048,
         quality: 0.8,
-        maxFileSize: 5 * 1024 * 1024 // 5MB
+        maxFileSize: 5 * 1024 * 1024
       });
 
-      // 2. Upload to Firebase
       const savedPhoto = await savePhoto({ locationId: String(locId), file: compressedFile, note });
       const url = savedPhoto.url;
 
@@ -450,7 +457,33 @@ export const App: React.FC = () => {
 
   return (
     <div ref={containerRef} className="relative w-full h-screen bg-black overflow-hidden">
-      <LeftPanel locations={locations} onSelect={handleSelect} onSearch={() => { }} onUpload={handleUpload} onDeletePhoto={handleDeletePhoto} onViewImage={setSelectedImage} loading={loading} selectedImage={selectedImage} onCloseImage={() => setSelectedImage(null)} selectedLocation={selectedLocation} isAutoRotate={isAutoRotate} onToggleRotate={() => setIsAutoRotate(!isAutoRotate)} photoDescriptions={photoDescriptions} />
+      {loading && (
+        <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-black/80 backdrop-blur-md transition-opacity duration-1000">
+          <div className="relative">
+            <div className="w-24 h-24 border-2 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-16 h-16 border-2 border-pink-500/20 border-b-pink-500 rounded-full animate-spin reverse-spin" style={{ animationDirection: 'reverse' }} />
+            </div>
+          </div>
+          <div className="mt-8 text-cyan-500 font-mono tracking-[0.3em] text-sm animate-pulse">INITIATING_SYSTEM_SYNC...</div>
+          <div className="mt-2 text-white/30 font-mono text-xs uppercase">Connecting to global servers</div>
+        </div>
+      )}
+      <LeftPanel
+        locations={locations}
+        onSelect={handleSelect}
+        onSearch={() => { }}
+        onUpload={handleUpload}
+        onDeletePhoto={handleDeletePhoto}
+        onViewImage={setSelectedImage}
+        loading={loading}
+        selectedImage={selectedImage}
+        onCloseImage={() => setSelectedImage(null)}
+        selectedLocation={selectedLocation}
+        isAutoRotate={isAutoRotate}
+        onToggleRotate={() => setIsAutoRotate(!isAutoRotate)}
+        photoDescriptions={photoDescriptions}
+      />
     </div>
   );
 };

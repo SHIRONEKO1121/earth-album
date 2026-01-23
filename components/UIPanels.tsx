@@ -56,6 +56,7 @@ const ImageViewer: React.FC<{
         <div className="relative bg-cyan-500/5 rounded-2xl p-1.5 border border-white/10 shadow-[0_0_80px_rgba(0,0,0,0.8)] overflow-hidden">
           <img
             src={src}
+            crossOrigin="anonymous"
             alt="Travel Memory"
             className="max-w-full max-h-[60vh] md:max-h-[75vh] object-contain rounded-xl shadow-2xl block"
           />
@@ -320,6 +321,7 @@ export const LeftPanel: React.FC<Props> = ({
                   >
                     <img
                       src={url}
+                      crossOrigin="anonymous"
                       alt="Memory"
                       className={`w-full h-full object-cover transition-all duration-500 ${selectedImage === url ? 'opacity-100' : 'opacity-90 group-hover:opacity-100'}`}
                       onClick={() => onViewImage(url)}
