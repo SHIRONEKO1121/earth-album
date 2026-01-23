@@ -382,15 +382,38 @@ export const App: React.FC = () => {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      await initDB();
+      console.log('🔄 Syncing with global servers...');
+
       try {
+        await initDB();
         const stored = await getAllPhotos();
-        const [w, c] = await Promise.all([fetch(URLS.WORLD_GEOJSON).then(r => r.json()), fetch(URLS.CHINA_GEOJSON).then(r => r.json())]);
-        const list: TravelLocation[] = []; const descs: Record<string, string> = {};
+        console.log(`✅ Firebase: Fetched ${stored.length} footprints.`);
+        if (stored.length > 0) {
+          console.log('Sample data from cloud:', {
+            id: stored[0].id,
+            location: stored[0].locationId,
+            timestamp: new Date(stored[0].timestamp).toLocaleString()
+          });
+        }
+
+        const [w, c] = await Promise.all([
+          fetch(URLS.WORLD_GEOJSON).then(r => {
+            if (!r.ok) throw new Error(`${r.status} ${r.statusText} on ${URLS.WORLD_GEOJSON}`);
+            return r.json();
+          }),
+          fetch(URLS.CHINA_GEOJSON).then(r => {
+            if (!r.ok) throw new Error(`${r.status} ${r.statusText} on ${URLS.CHINA_GEOJSON}`);
+            return r.json();
+          })
+        ]);
+
+        console.log('✅ Sector data loaded (World & China).');
+        const list: TravelLocation[] = [];
+        const descs: Record<string, string> = {};
 
         w.features.forEach((f: any) => {
           const name = f.properties.name || f.properties.NAME || f.properties.name_long || 'Unknown';
-          const up = stored.filter(p => p.locationId === name);
+          const up = stored.filter(p => String(p.locationId) === String(name));
           const urls: string[] = [];
           up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
           list.push({ id: name, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'WORLD', photoCount: urls.length, photos: urls, isAuroraZone: Math.abs(getGeoJSONCentroid(f.geometry).lat) > 55 });
@@ -400,11 +423,20 @@ export const App: React.FC = () => {
           f.geometry.coordinates = correctGeoJSON(f.geometry.coordinates);
           const adcode = String(f.properties.adcode || f.properties.name);
           const name = f.properties.name || adcode;
-          const up = stored.filter(p => p.locationId === adcode);
+          const up = stored.filter(p => String(p.locationId) === String(adcode));
           const urls: string[] = [];
           up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
           list.push({ id: adcode, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'CHN', photoCount: urls.length, photos: urls });
         });
+
+        // Debug: Check if any stored photos are missing their locations in the list
+        if (stored.length > 0) {
+          const matchedIds = new Set(list.map(l => String(l.id)));
+          const missing = stored.filter(p => !matchedIds.has(String(p.locationId)));
+          if (missing.length > 0) {
+            console.warn(`⚠️ Warning: ${missing.length} photos have locationIds that don't match any GeoJSON sectors.`, missing.slice(0, 3).map(p => p.locationId));
+          }
+        }
 
         setPhotoDescriptions(descs);
         setLocations(list);
@@ -413,7 +445,7 @@ export const App: React.FC = () => {
         const ready = setInterval(() => {
           if (threeRef.current) {
             list.forEach(l => {
-              const up = stored.filter(p => p.locationId === String(l.id));
+              const up = stored.filter(p => String(p.locationId) === String(l.id));
               l.photos.forEach(u => {
                 const sp = up.find(p => p.url === u);
                 addPhotoToScene(l, u, sp?.id, sp?.storagePath);
@@ -422,8 +454,9 @@ export const App: React.FC = () => {
             clearInterval(ready);
           }
         }, 100);
-      } catch (err) {
-        console.error("Initialization Failed:", err);
+      } catch (err: any) {
+        console.error("❌ Initialization Failed:", err);
+        alert(`系统初始化失败: ${err.message}\n请检查 Firebase 环境配置与网络。`);
         setLoading(false);
       }
     };
