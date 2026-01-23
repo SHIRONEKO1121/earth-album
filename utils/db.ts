@@ -1,74 +1,79 @@
+import { db, storage } from '../firebase';
+import {
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+  query,
+  orderBy
+} from 'firebase/firestore';
+import {
+  ref,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject
+} from 'firebase/storage';
 
-const DB_NAME = 'OrbitalFootprintsDB';
-const STORE_NAME = 'photos';
-const DB_VERSION = 1;
+const COLLECTION_NAME = 'photos';
 
 export interface StoredPhoto {
-  id: string;
+  id?: string;
   locationId: string;
-  blob: Blob;
+  url: string;
   note: string;
   timestamp: number;
+  storagePath?: string; // To track exact path for deletion
 }
 
-export const initDB = (): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve();
-    request.onupgradeneeded = (e: IDBVersionChangeEvent) => {
-      const db = (e.target as IDBOpenDBRequest).result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-        store.createIndex('locationId', 'locationId', { unique: false });
-      }
-    };
-  });
+export const initDB = async (): Promise<void> => {
+  // Firebase doesn't need explicit local init like IndexedDB
+  return Promise.resolve();
 };
 
-export const savePhoto = (photo: StoredPhoto): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.put(photo);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    };
-    request.onerror = () => reject(request.error);
+export const savePhoto = async (photoData: { locationId: string; file: File; note: string }): Promise<StoredPhoto> => {
+  const timestamp = Date.now();
+  const storagePath = `photos/${timestamp}_${photoData.file.name}`;
+  const storageRef = ref(storage, storagePath);
+
+  // 1. Upload to Firebase Storage
+  const snapshot = await uploadBytes(storageRef, photoData.file);
+  const url = await getDownloadURL(snapshot.ref);
+
+  // 2. Save metadata to Firestore
+  const docRef = await addDoc(collection(db, COLLECTION_NAME), {
+    locationId: photoData.locationId,
+    url,
+    note: photoData.note,
+    timestamp,
+    storagePath
   });
+
+  return {
+    id: docRef.id,
+    locationId: photoData.locationId,
+    url,
+    note: photoData.note,
+    timestamp,
+    storagePath
+  };
 };
 
-export const deletePhoto = (id: string): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    };
-    request.onerror = () => reject(request.error);
-  });
+export const deletePhoto = async (id: string, storagePath: string): Promise<void> => {
+  // 1. Delete from Firestore
+  await deleteDoc(doc(db, COLLECTION_NAME, id));
+
+  // 2. Delete from Storage
+  const storageRef = ref(storage, storagePath);
+  await deleteObject(storageRef);
 };
 
-export const getAllPhotos = (): Promise<StoredPhoto[]> => {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    };
-    request.onerror = () => {
-        resolve([]);
-    };
-  });
+export const getAllPhotos = async (): Promise<StoredPhoto[]> => {
+  const q = query(collection(db, COLLECTION_NAME), orderBy('timestamp', 'desc'));
+  const querySnapshot = await getDocs(q);
+
+  return querySnapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data()
+  } as StoredPhoto));
 };

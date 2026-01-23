@@ -8,6 +8,8 @@ import { URLS, CONFIG } from './constants';
 import { correctGeoJSON, latLngToVector3, getGeoJSONCentroid, buildWallAttributes } from './utils/geoUtils';
 import { GeoJSONCollection, TravelLocation } from './types';
 import { initDB, savePhoto, getAllPhotos, deletePhoto, StoredPhoto } from './utils/db';
+import { compressImage } from './utils/image';
+
 
 interface ThreeState {
   scene: THREE.Scene;
@@ -25,6 +27,7 @@ interface PhotoData {
   imageUrl: string;
   locationId: string;
   dbId?: string;
+  storagePath?: string;
 }
 
 interface SatelliteData {
@@ -166,7 +169,7 @@ export const App: React.FC = () => {
   const userPhotosRef = useRef<PhotoData[]>([]);
   const satellitesRef = useRef<SatelliteData[]>([]);
   const inactivityTimerRef = useRef<number | null>(null);
-  
+
   const [locations, setLocations] = useState<TravelLocation[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAutoRotate, setIsAutoRotate] = useState(true);
@@ -187,7 +190,7 @@ export const App: React.FC = () => {
 
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimerRef.current) window.clearTimeout(inactivityTimerRef.current);
-    inactivityTimerRef.current = window.setTimeout(() => { if (!selectedImageRef.current) handleSelect(null); }, 15000); 
+    inactivityTimerRef.current = window.setTimeout(() => { if (!selectedImageRef.current) handleSelect(null); }, 15000);
   }, []);
 
   const createStarfield = () => {
@@ -253,9 +256,9 @@ export const App: React.FC = () => {
     } catch (err) { console.warn(err); }
   }, [resetInactivityTimer]);
 
-  const addPhotoToScene = useCallback((loc: TravelLocation, imageUrl: string, dbId?: string) => {
+  const addPhotoToScene = useCallback((loc: TravelLocation, imageUrl: string, dbId?: string, storagePath?: string) => {
     if (!threeRef.current) return;
-    
+
     // Load texture first to determine aspect ratio
     new THREE.TextureLoader().load(imageUrl, (tex) => {
       const image = tex.image;
@@ -263,42 +266,43 @@ export const App: React.FC = () => {
       const size = 12; // Base size for the long edge
 
       const rawPos = latLngToVector3(
-        loc.coords.lat + (Math.random() - 0.5) * 0.4, 
-        loc.coords.lng + (Math.random() - 0.5) * 0.4, 
+        loc.coords.lat + (Math.random() - 0.5) * 0.4,
+        loc.coords.lng + (Math.random() - 0.5) * 0.4,
         CONFIG.GLOBE_RADIUS
       );
       const pos = new THREE.Vector3(rawPos.x, rawPos.y, rawPos.z);
       const normal = pos.clone().normalize();
-      
+
       const width = aspect >= 1 ? size : size * aspect;
       const height = aspect >= 1 ? size / aspect : size;
 
       const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, height), 
+        new THREE.PlaneGeometry(width, height),
         new THREE.ShaderMaterial({
           vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-          fragmentShader: PHOTO_FRAGMENT_SHADER, 
+          fragmentShader: PHOTO_FRAGMENT_SHADER,
           uniforms: { map: { value: tex }, aspect: { value: aspect } },
-          transparent: true, 
-          side: THREE.DoubleSide, 
+          transparent: true,
+          side: THREE.DoubleSide,
           depthWrite: false
         })
       );
-      
+
       mesh.position.copy(pos).addScaledVector(normal, 9);
       mesh.visible = !selectedLocationRef.current || String(loc.id) === String(selectedLocationRef.current.id);
-      
+
       if (threeRef.current) {
         threeRef.current.scene.add(mesh);
-        userPhotosRef.current.push({ 
-          mesh, 
-          basePosition: pos, 
-          normal, 
-          phase: Math.random() * Math.PI * 2, 
-          speed: 1 + Math.random(), 
-          imageUrl, 
-          locationId: String(loc.id), 
-          dbId 
+        userPhotosRef.current.push({
+          mesh,
+          basePosition: pos,
+          normal,
+          phase: Math.random() * Math.PI * 2,
+          speed: 1 + Math.random(),
+          imageUrl,
+          locationId: String(loc.id),
+          dbId,
+          storagePath
         });
       }
     });
@@ -307,13 +311,17 @@ export const App: React.FC = () => {
   const handleDeletePhoto = useCallback(async (url: string, locId: string) => {
     const idx = userPhotosRef.current.findIndex(p => p.imageUrl === url && p.locationId === String(locId));
     if (idx === -1) return;
-    const photo = userPhotosRef.current[idx]; if (photo.dbId) await deletePhoto(photo.dbId);
+    const photo = userPhotosRef.current[idx];
+    if (photo.dbId && photo.storagePath) {
+      await deletePhoto(photo.dbId, photo.storagePath);
+    }
+
     if (threeRef.current) threeRef.current.scene.remove(photo.mesh);
     userPhotosRef.current.splice(idx, 1);
-    setLocations(prev => prev.map(l => String(l.id) === String(locId) ? { ...l, photoCount: l.photoCount-1, photos: l.photos.filter(p => p !== url) } : l));
-    setPhotoDescriptions(prev => { const n = {...prev}; delete n[url]; return n; });
+    setLocations(prev => prev.map(l => String(l.id) === String(locId) ? { ...l, photoCount: l.photoCount - 1, photos: l.photos.filter(p => p !== url) } : l));
+    setPhotoDescriptions(prev => { const n = { ...prev }; delete n[url]; return n; });
     if (selectedLocationRef.current && String(selectedLocationRef.current.id) === String(locId)) {
-      setSelectedLocation(prev => prev ? { ...prev, photoCount: prev.photoCount-1, photos: prev.photos.filter(p => p !== url) } : null);
+      setSelectedLocation(prev => prev ? { ...prev, photoCount: prev.photoCount - 1, photos: prev.photos.filter(p => p !== url) } : null);
     }
     if (selectedImageRef.current === url) setSelectedImage(null);
   }, []);
@@ -350,64 +358,99 @@ export const App: React.FC = () => {
       if (starFieldRef.current) starFieldRef.current.rotation.y = t * 0.005;
       satellitesRef.current.forEach(sat => {
         sat.theta += sat.orbitSpeed;
-        sat.mesh.position.set(sat.orbitRadius*Math.sin(sat.phi)*Math.cos(sat.theta), sat.orbitRadius*Math.cos(sat.phi), sat.orbitRadius*Math.sin(sat.phi)*Math.sin(sat.theta));
-        sat.mesh.lookAt(0,0,0); sat.mesh.rotateZ(Math.sin(t*0.5)*0.05);
+        sat.mesh.position.set(sat.orbitRadius * Math.sin(sat.phi) * Math.cos(sat.theta), sat.orbitRadius * Math.cos(sat.phi), sat.orbitRadius * Math.sin(sat.phi) * Math.sin(sat.theta));
+        sat.mesh.lookAt(0, 0, 0); sat.mesh.rotateZ(Math.sin(t * 0.5) * 0.05);
       });
-      if (isFlyingRef.current && targetPosRef.current) { const d = targetPosRef.current.clone().normalize().multiplyScalar(targetZoomDistanceRef.current); camera.position.lerp(d, 0.05); camera.lookAt(0,0,0); if(camera.position.distanceTo(d) < 0.5) isFlyingRef.current = false; }
-      userPhotosRef.current.forEach(p => { if(!p.mesh.visible) return; p.mesh.position.copy(p.basePosition).addScaledVector(p.normal, 9+Math.sin(t*p.speed+p.phase)*1.5); p.mesh.lookAt(camera.position); });
+      if (isFlyingRef.current && targetPosRef.current) { const d = targetPosRef.current.clone().normalize().multiplyScalar(targetZoomDistanceRef.current); camera.position.lerp(d, 0.05); camera.lookAt(0, 0, 0); if (camera.position.distanceTo(d) < 0.5) isFlyingRef.current = false; }
+      userPhotosRef.current.forEach(p => { if (!p.mesh.visible) return; p.mesh.position.copy(p.basePosition).addScaledVector(p.normal, 9 + Math.sin(t * p.speed + p.phase) * 1.5); p.mesh.lookAt(camera.position); });
       if (highlightRef.current) (highlightRef.current.material as any).uniforms.time.value = t;
       threeRef.current.renderer.render(scene, camera);
     };
     animate();
     const click = (e: PointerEvent) => {
       if ((e.target as HTMLElement).closest('.glass-panel') || (e.target as HTMLElement).closest('button')) return;
-      ray.setFromCamera(new THREE.Vector2((e.clientX/window.innerWidth)*2-1, -(e.clientY/window.innerHeight)*2+1), threeRef.current!.camera);
-      const hits = ray.intersectObjects(userPhotosRef.current.filter(p=>p.mesh.visible).map(p=>p.mesh));
-      if (hits.length > 0) { const d = userPhotosRef.current.find(p=>p.mesh===hits[0].object); if(d){ setSelectedImage(d.imageUrl); setIsAutoRotate(false); isAutoRotateRef.current=false; } }
+      ray.setFromCamera(new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1), threeRef.current!.camera);
+      const hits = ray.intersectObjects(userPhotosRef.current.filter(p => p.mesh.visible).map(p => p.mesh));
+      if (hits.length > 0) { const d = userPhotosRef.current.find(p => p.mesh === hits[0].object); if (d) { setSelectedImage(d.imageUrl); setIsAutoRotate(false); isAutoRotateRef.current = false; } }
     };
     window.addEventListener('pointerdown', click);
-    window.addEventListener('resize', () => { if(!threeRef.current) return; threeRef.current.camera.aspect = window.innerWidth/window.innerHeight; threeRef.current.camera.updateProjectionMatrix(); threeRef.current.renderer.setSize(window.innerWidth, window.innerHeight); });
+    window.addEventListener('resize', () => { if (!threeRef.current) return; threeRef.current.camera.aspect = window.innerWidth / window.innerHeight; threeRef.current.camera.updateProjectionMatrix(); threeRef.current.renderer.setSize(window.innerWidth, window.innerHeight); });
   }, []);
 
   useEffect(() => {
     const load = async () => {
       await initDB(); const stored = await getAllPhotos();
-      const [w, c] = await Promise.all([fetch(URLS.WORLD_GEOJSON).then(r=>r.json()), fetch(URLS.CHINA_GEOJSON).then(r=>r.json())]);
+      const [w, c] = await Promise.all([fetch(URLS.WORLD_GEOJSON).then(r => r.json()), fetch(URLS.CHINA_GEOJSON).then(r => r.json())]);
       const list: TravelLocation[] = []; const descs: Record<string, string> = {};
       w.features.forEach((f: any) => {
         const name = f.properties.name || f.properties.NAME || f.properties.name_long || 'Unknown';
-        const up = stored.filter(p=>p.locationId===name); const demo = (!up.length && Math.random()>0.9) ? 1:0;
+        const up = stored.filter(p => p.locationId === name); const demo = (!up.length && Math.random() > 0.9) ? 1 : 0;
         const urls: string[] = [];
-        up.forEach(p => { const u = URL.createObjectURL(p.blob); urls.push(u); descs[u] = p.note; });
-        for(let i=0; i<demo; i++){ const u = `${URLS.PLACEHOLDER_IMAGE}?random=${name}-${i}`; urls.push(u); descs[u] = "System artifact detected."; }
-        list.push({ id: name, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'WORLD', photoCount: urls.length, photos: urls, isAuroraZone: Math.abs(getGeoJSONCentroid(f.geometry).lat)>55 });
+        up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
+        for (let i = 0; i < demo; i++) {
+          const u = `${URLS.PLACEHOLDER_IMAGE}?random=${name}-${i}`;
+          urls.push(u);
+          descs[u] = "System artifact detected.";
+        }
+        list.push({ id: name, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'WORLD', photoCount: urls.length, photos: urls, isAuroraZone: Math.abs(getGeoJSONCentroid(f.geometry).lat) > 55 });
       });
       c.features.forEach((f: any) => {
         f.geometry.coordinates = correctGeoJSON(f.geometry.coordinates);
-        const ad = String(f.properties.adcode || f.properties.name);
-        const name = f.properties.name || ad; const up = stored.filter(p=>p.locationId===ad);
+        const adcode = String(f.properties.adcode || f.properties.name);
+        const name = f.properties.name || adcode;
+        const up = stored.filter(p => p.locationId === adcode);
         const urls: string[] = [];
-        up.forEach(p => { const u = URL.createObjectURL(p.blob); urls.push(u); descs[u] = p.note; });
-        list.push({ id: ad, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'CHN', photoCount: urls.length, photos: urls });
+        up.forEach(p => { urls.push(p.url); descs[p.url] = p.note; });
+        list.push({ id: adcode, name, coords: getGeoJSONCentroid(f.geometry), geometry: f.geometry, category: 'CHN', photoCount: urls.length, photos: urls });
       });
       setPhotoDescriptions(descs); setLocations(list); setLoading(false);
-      const ready = setInterval(() => { if(threeRef.current) { list.forEach(l => l.photos.forEach(u => addPhotoToScene(l, u))); clearInterval(ready); } }, 100);
+      const ready = setInterval(() => {
+        if (threeRef.current) {
+          list.forEach(l => {
+            const up = stored.filter(p => p.locationId === String(l.id));
+            // Add clouds/placeholder photos
+            l.photos.forEach(u => {
+              const sp = up.find(p => p.url === u);
+              addPhotoToScene(l, u, sp?.id, sp?.storagePath);
+            });
+          });
+          clearInterval(ready);
+        }
+      }, 100);
     };
     load();
   }, [addPhotoToScene]);
 
   const handleUpload = async (locId: string, file: File, note: string) => {
-    const loc = locations.find(l => String(l.id) === String(locId)); if (!loc) return;
-    const dbId = crypto.randomUUID(); await savePhoto({ id: dbId, locationId: String(locId), blob: file, note, timestamp: Date.now() });
-    const url = URL.createObjectURL(file);
-    setPhotoDescriptions(prev => ({ ...prev, [url]: note }));
-    setLocations(prev => prev.map(l => String(l.id) === String(locId) ? { ...l, photoCount: l.photoCount + 1, photos: [url, ...l.photos] } : l));
-    addPhotoToScene(loc, url, dbId); setSelectedImage(url);
+    const loc = locations.find(l => String(l.id) === String(locId));
+    if (!loc) return;
+
+    try {
+      // 1. Compress image and check 5MB limit
+      const compressedFile = await compressImage(file, {
+        maxWidth: 2048,
+        maxHeight: 2048,
+        quality: 0.8,
+        maxFileSize: 5 * 1024 * 1024 // 5MB
+      });
+
+      // 2. Upload to Firebase
+      const savedPhoto = await savePhoto({ locationId: String(locId), file: compressedFile, note });
+      const url = savedPhoto.url;
+
+      setPhotoDescriptions(prev => ({ ...prev, [url]: note }));
+      setLocations(prev => prev.map(l => String(l.id) === String(locId) ? { ...l, photoCount: l.photoCount + 1, photos: [url, ...l.photos] } : l));
+      addPhotoToScene(loc, url, savedPhoto.id, savedPhoto.storagePath);
+      setSelectedImage(url);
+    } catch (error: any) {
+      console.error('Upload failed:', error);
+      alert(error.message || '上传失败，请稍后重试');
+    }
   };
 
   return (
     <div ref={containerRef} className="relative w-full h-screen bg-black overflow-hidden">
-      <LeftPanel locations={locations} onSelect={handleSelect} onSearch={() => {}} onUpload={handleUpload} onDeletePhoto={handleDeletePhoto} onViewImage={setSelectedImage} loading={loading} selectedImage={selectedImage} onCloseImage={() => setSelectedImage(null)} selectedLocation={selectedLocation} isAutoRotate={isAutoRotate} onToggleRotate={() => setIsAutoRotate(!isAutoRotate)} photoDescriptions={photoDescriptions} />
+      <LeftPanel locations={locations} onSelect={handleSelect} onSearch={() => { }} onUpload={handleUpload} onDeletePhoto={handleDeletePhoto} onViewImage={setSelectedImage} loading={loading} selectedImage={selectedImage} onCloseImage={() => setSelectedImage(null)} selectedLocation={selectedLocation} isAutoRotate={isAutoRotate} onToggleRotate={() => setIsAutoRotate(!isAutoRotate)} photoDescriptions={photoDescriptions} />
     </div>
   );
 };
