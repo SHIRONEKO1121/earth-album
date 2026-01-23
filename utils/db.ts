@@ -69,11 +69,11 @@ export const deletePhoto = async (id: string, storagePath: string): Promise<void
 };
 
 export const getAllPhotos = async (): Promise<StoredPhoto[]> => {
-  const q = query(collection(db, COLLECTION_NAME), orderBy('timestamp', 'desc'));
+  const q = query(collection(db, COLLECTION_NAME));
   const querySnapshot = await getDocs(q);
 
   return querySnapshot.docs.map(doc => ({
     id: doc.id,
     ...doc.data()
-  } as StoredPhoto));
+  } as StoredPhoto)).sort((a, b) => b.timestamp - a.timestamp); // Sort in-memory instead
 };

@@ -175,6 +175,8 @@ export const App: React.FC = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<TravelLocation | null>(null);
   const [photoDescriptions, setPhotoDescriptions] = useState<Record<string, string>>({});
+  const [debugInfo, setDebugInfo] = useState<string>('INITIATING_SYSTEM_SYNC');
+
 
   const isFlyingRef = useRef(false);
   const targetPosRef = useRef<THREE.Vector3 | null>(null);
@@ -387,6 +389,7 @@ export const App: React.FC = () => {
       try {
         await initDB();
         const stored = await getAllPhotos();
+        setDebugInfo(`SYNC_COMPLETE: Found ${stored.length} footprints`);
         console.log(`✅ Firebase: Fetched ${stored.length} footprints.`);
         if (stored.length > 0) {
           console.log('Sample data from cloud:', {
@@ -498,7 +501,7 @@ export const App: React.FC = () => {
               <div className="w-16 h-16 border-2 border-pink-500/20 border-b-pink-500 rounded-full animate-spin reverse-spin" style={{ animationDirection: 'reverse' }} />
             </div>
           </div>
-          <div className="mt-8 text-cyan-500 font-mono tracking-[0.3em] text-sm animate-pulse">INITIATING_SYSTEM_SYNC...</div>
+          <div className="mt-8 text-cyan-500 font-mono tracking-[0.3em] text-sm animate-pulse">{debugInfo}...</div>
           <div className="mt-2 text-white/30 font-mono text-xs uppercase">Connecting to global servers</div>
         </div>
       )}
