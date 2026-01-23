@@ -466,9 +466,16 @@ export const App: React.FC = () => {
     load();
   }, [addPhotoToScene]);
 
-  const handleUpload = async (locId: string, file: File, note: string) => {
+  const handleUpload = async (locId: string, file: File, note: string, password: string) => {
     const loc = locations.find(l => String(l.id) === String(locId));
     if (!loc) return;
+
+    // Password verification
+    const correctPassword = import.meta.env.VITE_UPLOAD_PASSWORD;
+    if (correctPassword && password !== correctPassword) {
+      alert('抱歉，认证密码错误。');
+      return;
+    }
 
     try {
       const compressedFile = await compressImage(file, {

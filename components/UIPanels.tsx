@@ -4,7 +4,7 @@ interface Props {
   locations: any[];
   onSelect: (loc: any | null) => void;
   onSearch: (val: string) => void;
-  onUpload: (locationId: string, file: File, note: string) => void;
+  onUpload: (locationId: string, file: File, note: string, password: string) => void;
   onDeletePhoto: (url: string, locationId: string) => void;
   onViewImage: (url: string) => void;
   loading: boolean;
@@ -78,11 +78,12 @@ const UploadModal: React.FC<{
   isOpen: boolean;
   onClose: () => void;
   locations: any[];
-  onUpload: (id: string, file: File, note: string) => void;
+  onUpload: (id: string, file: File, note: string, password: string) => void;
 }> = ({ isOpen, onClose, locations, onUpload }) => {
   const [locId, setLocId] = useState('');
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [password, setPassword] = useState('');
 
   const filtered = useMemo(() => {
     return [...locations]
@@ -104,10 +105,11 @@ const UploadModal: React.FC<{
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (file && locId) {
-      onUpload(locId, file, note);
+      onUpload(locId, file, note, password);
       onClose();
       setNote('');
       setFile(null);
+      setPassword('');
     }
   };
 
@@ -172,6 +174,18 @@ const UploadModal: React.FC<{
                 {file ? file.name : 'TARGET IMAGE REQUIRED'}
               </div>
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[8px] md:text-[9px] text-cyan-500 font-mono font-bold tracking-[0.2em] uppercase opacity-60">SECURITY_KEY</label>
+            <input
+              type="password"
+              placeholder="Enter Auth Password..."
+              className="w-full bg-cyan-950/20 border border-white/10 rounded-lg px-3 md:px-4 py-2 md:py-3 text-white text-xs md:text-sm focus:border-cyan-500/50 outline-none placeholder-white/10 hover:bg-white/5 transition-all mt-1 md:mt-2"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
           </div>
 
           <button type="submit" disabled={!file} className="w-full bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 font-mono font-black py-3 md:py-4 rounded-lg mt-2 md:mt-4 transition-all hover:bg-cyan-500/30 active:scale-95 disabled:opacity-20 uppercase tracking-[0.2em] md:tracking-[0.3em] text-[10px] md:text-[11px]">
